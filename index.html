@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CoC Game Show!</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Tone.js for audio generation -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.7.77/Tone.js"></script>
+    <!-- Google Fonts for retro game feel -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --theme-color: #00ff00;
+        }
+        body {
+            font-family: 'VT323', monospace;
+            background: #1a1a1a;
+            color: var(--theme-color);
+            text-shadow: 0 0 2px var(--theme-color);
+        }
+        .gameshow-container {
+            background-color: #0d0d0d;
+            border: 4px solid var(--theme-color);
+            box-shadow: 0 0 20px var(--theme-color) inset, 0 0 15px var(--theme-color);
+            padding: 2rem;
+            width: 100%;
+            max-width: 900px;
+        }
+        h1, h2 {
+            font-family: 'Press Start 2P', cursive;
+        }
+        .btn-retro {
+            background-color: #1a1a1a;
+            border: 2px solid var(--theme-color);
+            color: var(--theme-color);
+            padding: 10px 20px;
+            text-transform: uppercase;
+            transition: all 0.2s ease;
+            box-shadow: 0 0 10px var(--theme-color);
+        }
+        .btn-retro:hover, .btn-retro:focus {
+            background-color: var(--theme-color);
+            color: #1a1a1a;
+            text-shadow: none;
+            box-shadow: 0 0 20px var(--theme-color);
+        }
+        .screen {
+            background: rgba(0, 255, 0, 0.05);
+            border: 2px solid var(--theme-color);
+            padding: 1.5rem;
+            min-height: 450px;
+            overflow-y: auto;
+            max-height: 60vh;
+        }
+        .hidden { display: none; }
+        .progress-bar-container {
+            border: 2px solid var(--theme-color);
+            padding: 2px;
+        }
+        .progress-bar {
+            background-color: var(--theme-color);
+            height: 10px;
+            width: 0%;
+            transition: width 0.5s ease;
+        }
+        .color-swatch {
+            width: 40px;
+            height: 40px;
+            cursor: pointer;
+            border: 4px solid #1a1a1a;
+        }
+        .color-swatch.selected {
+            border-color: var(--theme-color);
+        }
+        input[type="text"] {
+            background: #111;
+            border: 2px solid var(--theme-color);
+            color: var(--theme-color);
+            text-align: center;
+        }
+
+        /* Animations */
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideInUp { from { transform: translateY(20px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes shake {
+            10%, 90% { transform: translate3d(-1px, 0, 0); }
+            20%, 80% { transform: translate3d(2px, 0, 0); }
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); }
+            40%, 60% { transform: translate3d(4px, 0, 0); }
+        }
+        @keyframes tada {
+           from { transform: scale3d(1, 1, 1); }
+           10%, 20% { transform: scale3d(.9, .9, .9) rotate3d(0, 0, 1, -3deg); }
+           30%, 50%, 70%, 90% { transform: scale3d(1.1, 1.1, 1.1) rotate3d(0, 0, 1, 3deg); }
+           40%, 60%, 80% { transform: scale3d(1.1, 1.1, 1.1) rotate3d(0, 0, 1, -3deg); }
+           to { transform: scale3d(1, 1, 1); }
+        }
+        @keyframes typing {
+            0% { opacity: 0.2; }
+            20% { opacity: 1; }
+            100% { opacity: 0.2; }
+        }
+
+        .fade-in { animation: fadeIn 0.5s ease-in-out; }
+        .slide-in-up { animation: slideInUp 0.5s ease-in-out forwards; opacity:0; }
+        .typing-dot {
+            animation: typing 1.4s infinite;
+            font-size: 2.5rem;
+            line-height: 0;
+        }
+        .typing-dot:nth-child(2) { animation-delay: 0.2s; }
+        .typing-dot:nth-child(3) { animation-delay: 0.4s; }
+
+        /* Chat styles */
+        .chat-bubble {
+            padding: 0.75rem 1.25rem;
+            border-radius: 1.5rem;
+            max-width: 85%;
+            text-shadow: none;
+        }
+        .chat-bubble.from-colleague {
+            background: #333;
+            color: #eee;
+            border-bottom-left-radius: 0.25rem;
+            align-self: flex-start;
+        }
+        .chat-bubble.user-reply-option {
+            background: #222;
+            border: 2px solid var(--theme-color);
+            color: var(--theme-color);
+            border-bottom-right-radius: 0.25rem;
+            align-self: flex-end;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .chat-bubble.user-reply-option:hover {
+            background: rgba(0, 255, 0, 0.2);
+        }
+        .chat-bubble.user-reply-option.correct {
+            background-color: var(--theme-color);
+            color: #1a1a1a;
+            animation: tada 1s;
+        }
+        .chat-bubble.user-reply-option.incorrect {
+            background-color: #ff0000;
+            border-color: #ff0000;
+            color: #fff;
+            animation: shake 0.82s cubic-bezier(.36,.07,.19,.97) both;
+        }
+        .chat-bubble.user-reply-option.disabled {
+            pointer-events: none;
+            opacity: 0.6;
+        }
+        .chat-bubble.from-host {
+            background: rgba(0, 255, 0, 0.1);
+            border: 2px solid var(--theme-color);
+            color: var(--theme-color);
+            align-self: center;
+            width: 100%;
+            max-width: 100%;
+        }
+
+    </style>
+</head>
+<body class="flex items-center justify-center min-h-screen p-4">
+
+    <div class="gameshow-container rounded-lg">
+
+        <!-- Start Screen -->
+        <div id="start-screen" class="text-center fade-in">
+            <h1 class="text-4xl md:text-5xl mb-4 text-center">CODE OF CONDUCT</h1>
+            <h2 class="text-3xl md:text-4xl mb-6 text-center">CHALLENGE!</h2>
+            
+            <div class="mb-6">
+                <label for="player-name" class="text-xl block mb-2">Enter your name:</label>
+                <input type="text" id="player-name" class="p-2 text-2xl w-full max-w-sm" placeholder="PLAYER 1">
+            </div>
+
+            <div class="mb-8">
+                 <label class="text-xl block mb-3">Choose your terminal color:</label>
+                 <div class="flex justify-center gap-4">
+                     <div class="color-swatch selected" style="background-color: #00ff00;" data-color="#00ff00"></div>
+                     <div class="color-swatch" style="background-color: #ff00ff;" data-color="#ff00ff"></div>
+                     <div class="color-swatch" style="background-color: #00ffff;" data-color="#00ffff"></div>
+                     <div class="color-swatch" style="background-color: #ffff00;" data-color="#ffff00"></div>
+                 </div>
+            </div>
+
+            <button id="start-btn" class="btn-retro text-2xl">Start Game</button>
+        </div>
+
+        <!-- Game Screen -->
+        <div id="game-screen" class="hidden">
+            <header class="mb-4">
+                <div class="flex justify-between items-center text-2xl mb-2">
+                    <div>Round: <span id="round-number">1</span>/<span id="total-rounds"></span></div>
+                    <div>Score: <span id="score">0</span></div>
+                    <div id="music-toggle" class="cursor-pointer">
+                        <!-- SVG Icon for music on/off -->
+                    </div>
+                </div>
+                <div class="progress-bar-container">
+                    <div id="progress-bar" class="progress-bar"></div>
+                </div>
+            </header>
+            <main id="main-screen" class="screen relative">
+                <!-- Content injected by JS -->
+            </main>
+        </div>
+
+        <!-- Results Screen -->
+        <div id="results-screen" class="hidden text-center">
+             <h1 class="text-4xl mb-6">CHALLENGE COMPLETE!</h1>
+             <div id="results-content" class="text-2xl">
+                <!-- Results injected by JS -->
+             </div>
+             <button id="restart-btn" class="btn-retro text-2xl mt-10">Play Again</button>
+        </div>
+    </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    // --- DOM ELEMENTS ---
+    const startScreen = document.getElementById('start-screen');
+    const gameScreen = document.getElementById('game-screen');
+    const resultsScreen = document.getElementById('results-screen');
+    const mainScreen = document.getElementById('main-screen');
+    const startBtn = document.getElementById('start-btn');
+    const restartBtn = document.getElementById('restart-btn');
+    const playerNameInput = document.getElementById('player-name');
+    const colorSwatches = document.querySelectorAll('.color-swatch');
+    const roundNumberEl = document.getElementById('round-number');
+    const totalRoundsEl = document.getElementById('total-rounds');
+    const scoreEl = document.getElementById('score');
+    const resultsContentEl = document.getElementById('results-content');
+    const progressBar = document.getElementById('progress-bar');
+    const musicToggle = document.getElementById('music-toggle');
+
+    // --- GAME DATA ---
+    const trainingData = [
+        {
+            type: 'scenario', title: 'Round 1: Trust & Integrity',
+            briefing: "Trust is the foundation of every relationship we build. Integrity means doing the right thing, even when no one is watching. Every employee is responsible for maintaining a culture of accountability.",
+            chatPrompt: `(DM from Anna) Hey, I found this critical bug but we're about to ship. I'm just going to leave it, it'll probably go unnoticed. We need to hit this deadline. What do you think?`,
+            options: [
+                { text: "Yeah, you're right. Deadlines are everything. Ship it.", value: "a", correct: false, feedback: "Encouraging this is risky. Prioritizing a deadline over a known security flaw is a violation of our integrity principles." },
+                { text: "Whoa, hold on. We have to report this. A security backdoor is a huge deal, even if it delays the release.", value: "b", correct: true },
+                { text: "Just document it somewhere and we can patch it later. No need to tell management right now.", value: "c", correct: false, feedback: "Hiding a critical error is just as bad as not reporting it. Transparency is key to maintaining trust." }
+            ]
+        },
+        {
+            type: 'scenario', title: 'Round 2: No Harassment',
+            briefing: "At JetBrains, respect and professionalism are non-negotiable. Any form of harassment or discrimination is unacceptable and will not be tolerated. Fostering a positive and friendly work environment is key.",
+            chatPrompt: `(DM from Petr) Hey, that joke I made about Nhung's nationality at lunch was just some harmless fun. You think she's okay with it?`,
+            options: [
+                { text: "Yeah, I'm sure it's fine. Don't worry about it.", value: "a", correct: false, feedback: "Ignoring or encouraging behavior that makes others uncomfortable contributes to a negative environment. It's better to speak up." },
+                { text: "To be honest, it seemed to make her uncomfortable. Jokes based on stereotypes aren't really our style here.", value: "b", correct: true },
+                { text: "I'm staying out of it.", value: "c", correct: false, feedback: "While avoiding conflict is understandable, being a silent bystander allows negative behavior to continue. Fostering a good environment is everyone's job." }
+            ]
+        },
+        {
+            type: 'scenario', title: 'Round 3: Trade Compliance',
+            briefing: "Operating globally requires constant compliance with trade control laws and regulations. It is essential to seek guidance from our Legal and Compliance teams when a red flag is identified.",
+            chatPrompt: `(DM from Sophie) This client from Syria is offering to pay through a French company to get around sanctions. It's a big deal. Should I do it?`,
+            options: [
+                { text: "Definitely. If there's a workaround, we should take it.", value: "a", correct: false, feedback: "'Workarounds' for sanctions are illegal and can have severe consequences for you and the company." },
+                { text: "I don't know, seems risky. Maybe just ignore the message.", value: "b", correct: false, feedback: "Ignoring a compliance red flag isn't enough. It needs to be actively reported to protect the company." },
+                { text: "NO. Absolutely not. You need to reject this offer immediately and report it to the Legal team.", value: "c", correct: true }
+            ]
+        },
+        {
+            type: 'scenario', title: 'Round 4: Conflicts of Interest',
+            briefing: "A conflict of interest is a situation where personal interests could compromise your ability to make unbiased decisions for the company. Employees must ensure personal interests do not interfere with professional responsibilities.",
+            chatPrompt: `(DM from a Colleague) I'm about to sign a contract with a new supplier. Full disclosure, I own a good chunk of their stock. It's probably fine, right? I won't let it affect my decision.`,
+            options: [
+                { text: "As long as you're objective, it's fine. Don't worry about it.", value: "a", correct: false, feedback: "Even the appearance of a conflict of interest can damage trust. This must be disclosed." },
+                { text: "This is a clear conflict of interest. You need to disclose your financial stake immediately and recuse yourself from this decision.", value: "b", correct: true },
+                { text: "Just make sure to give them a fair price and it'll be okay.", value: "c", correct: false, feedback: "This isn't just about price. The entire decision is compromised. It must be disclosed and you must step away from the decision process." }
+            ]
+        },
+        {
+            type: 'scenario', title: 'Round 5: Anti-Bribery & Corruption',
+            briefing: "Corruption is illegal and unethical. We outright refuse to participate in any corrupt activities and require our business partners to do the same. This prohibition extends to all levels of business interactions.",
+            chatPrompt: `(DM from Ivan) This client just gave me a super expensive watch after we closed the deal. It's a cultural thing, I think. Should I keep it?`,
+            options: [
+                { text: "For sure! Free watch! Enjoy it.", value: "a", correct: false, feedback: "Accepting an expensive gift, even if presented as a courtesy, can be viewed as a bribe and violates policy." },
+                { text: "I'd keep it but don't tell anyone.", value: "b", correct: false, feedback: "Hiding the gift is a major red flag and shows you know it's against the rules. All potential issues should be transparent." },
+                { text: "You should politely refuse it and report the situation to Compliance. Even if it's a cultural norm, we have to avoid any appearance of bribery.", value: "c", correct: true }
+            ]
+        },
+        {
+            type: 'quiz', title: 'Final Round: Knowledge Check!',
+            questions: [
+                {
+                    text: 'Which is a clear violation of the Code of Conduct?',
+                    options: [ { text: 'Collaborating on a project.', value: 'a' }, { text: 'Sharing proprietary info with friends.', value: 'b' }, { text: 'Giving constructive feedback.', value: 'c' }, { text: 'Attending ethics training.', value: 'd' }, ],
+                    correctAnswer: 'b'
+                }, {
+                    text: 'If you are unsure if a situation violates the Code, you should:',
+                    options: [ { text: 'Make your best guess and move on.', value: 'a' }, { text: 'Wait to see if anyone else raises the issue.', value: 'b' }, { text: 'Assume it is not a violation if it seems harmless.', value: 'c' }, { text: 'Consult your team lead, HR, or the Legal team.', value: 'd' }, ],
+                    correctAnswer: 'd'
+                }
+            ]
+        }
+    ];
+
+    // --- GAME STATE ---
+    let currentRound = 0;
+    let score = 0;
+    let playerName = "PLAYER 1";
+    let isMusicPlaying = false;
+    let synth, loop, sfx;
+
+    // --- AUDIO LOGIC ---
+    function initializeAudio() {
+        // Background Music
+        synth = new Tone.Synth({
+            oscillator: { type: 'pulse', width: 0.6 },
+            envelope: { attack: 0.01, decay: 0.1, sustain: 0.2, release: 0.4 }
+        }).toDestination();
+        const pattern = new Tone.Pattern((time, note) => {
+            synth.triggerAttackRelease(note, '16n', time);
+        }, ["C3", "E3", "G3", "B3", "C4", "B3", "G3", "E3"], "upDown");
+        pattern.interval = "8n";
+        Tone.Transport.bpm.value = 120;
+        loop = pattern;
+        
+        // Sound Effects
+        sfx = {
+            correct: new Tone.Synth({ oscillator: { type: "sine" }, envelope: { attack: 0.01, decay: 0.2, sustain: 0.1, release: 0.2 } }).toDestination(),
+            incorrect: new Tone.Synth({ oscillator: { type: "square" }, envelope: { attack: 0.01, decay: 0.4, sustain: 0, release: 0.2 } }).toDestination(),
+            click: new Tone.MembraneSynth({ pitchDecay: 0.01, octaves: 2, envelope: { attack: 0.001, decay: 0.2, sustain: 0 } }).toDestination()
+        };
+        updateMusicIcon();
+    }
+
+    function playSfx(type) {
+        if (Tone.context.state !== 'running') { Tone.start(); }
+        if (!sfx || !sfx[type]) return;
+        if (type === 'correct') sfx.correct.triggerAttackRelease("C5", "8n");
+        if (type === 'incorrect') sfx.incorrect.triggerAttackRelease("C3", "8n");
+        if (type === 'click') sfx.click.triggerAttackRelease("C2", "8n");
+    }
+    
+    function toggleMusic() {
+        playSfx('click');
+        if (!isMusicPlaying) {
+             if (Tone.context.state !== 'running') { Tone.start(); }
+            Tone.Transport.start();
+            loop.start(0);
+            isMusicPlaying = true;
+        } else {
+            Tone.Transport.stop();
+            isMusicPlaying = false;
+        }
+        updateMusicIcon();
+    }
+    
+    function updateMusicIcon() {
+        musicToggle.innerHTML = isMusicPlaying ? 
+            `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="M19.114 5.636a9 9 0 010 12.728M16.463 8.288a5.25 5.25 0 010 7.424M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" /></svg>` : 
+            `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-6 h-6"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 9.75L19.5 12m0 0l2.25 2.25M19.5 12l-2.25 2.25M19.5 12l2.25-2.25M6.75 8.25l4.72-4.72a.75.75 0 011.28.53v15.88a.75.75 0 01-1.28.53l-4.72-4.72H4.51c-.88 0-1.704-.507-1.938-1.354A9.01 9.01 0 012.25 12c0-.83.112-1.633.322-2.396C2.806 8.756 3.63 8.25 4.51 8.25H6.75z" /></svg>`;
+    }
+    
+    // --- GAME LOGIC ---
+    function startGame() {
+        playSfx('click');
+        playerName = playerNameInput.value || "PLAYER 1";
+        currentRound = 0;
+        score = 0;
+        scoreEl.textContent = score;
+        totalRoundsEl.textContent = trainingData.length;
+        startScreen.classList.add('hidden');
+        resultsScreen.classList.add('hidden');
+        gameScreen.classList.remove('hidden');
+        updateProgressBar();
+        loadRound(currentRound);
+    }
+    
+    function updateProgressBar() {
+        const progress = (currentRound / trainingData.length) * 100;
+        progressBar.style.width = `${progress}%`;
+    }
+    
+    function loadRound(roundIndex) {
+        roundNumberEl.textContent = roundIndex + 1;
+        const data = trainingData[roundIndex];
+        mainScreen.innerHTML = ''; 
+        
+        if (data.type === 'scenario') {
+            loadScenario(data);
+        } else if (data.type === 'quiz') {
+            loadFinalQuiz(data);
+        }
+    }
+    
+    function createHostMessage(text) {
+        const personalizedText = text.replace(/\[NAME\]/g, playerName);
+        return `<div class="flex items-start gap-4 mb-6"><div class="w-16 h-16 flex-shrink-0 text-3xl bg-gray-800 border-2 border-[var(--theme-color)] rounded-full flex items-center justify-center p-2"><svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="w-10 h-10"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75L22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3l-4.5 16.5" /></svg></div><div class="text-xl border-2 border-[var(--theme-color)] p-4 rounded-md flex-1"><p>${personalizedText}</p></div></div>`;
+    }
+
+    function showTypingIndicator(container, callback, type = 'from-colleague') {
+        const typingBubble = document.createElement('div');
+        typingBubble.className = `chat-bubble ${type} slide-in-up`;
+        typingBubble.innerHTML = '<span class="typing-dot">.</span><span class="typing-dot">.</span><span class="typing-dot">.</span>';
+        container.appendChild(typingBubble);
+        mainScreen.scrollTop = mainScreen.scrollHeight;
+
+        setTimeout(() => {
+            typingBubble.remove();
+            callback();
+            mainScreen.scrollTop = mainScreen.scrollHeight;
+        }, 1200);
+    }
+
+    function loadScenario(data) {
+        mainScreen.innerHTML = `<div class="fade-in"><h2 class="text-3xl mb-6 text-center">${data.title}</h2><div id="content-area"></div><div id="button-area" class="mt-6 text-center"></div></div>`;
+        const contentArea = document.getElementById('content-area');
+        const buttonArea = document.getElementById('button-area');
+        
+        contentArea.innerHTML = createHostMessage(`Alright ${playerName}, let's begin. <b>PRE-ROUND BRIEFING:</b> ${data.briefing}`);
+        buttonArea.innerHTML = `<button id="continue-btn" class="btn-retro">Begin Scenario</button>`;
+        
+        document.getElementById('continue-btn').onclick = () => {
+            playSfx('click');
+            buttonArea.innerHTML = '';
+            contentArea.innerHTML += `<p class="text-center my-4 text-lg slide-in-up">-- INCOMING MESSAGE --</p><div id="chat-container" class="mt-4 flex flex-col gap-4 text-lg"></div>`;
+            const chatContainer = document.getElementById('chat-container');
+            
+            showTypingIndicator(chatContainer, () => {
+                const messageEl = document.createElement('div');
+                messageEl.className = 'chat-bubble from-colleague slide-in-up';
+                messageEl.innerHTML = data.chatPrompt;
+                chatContainer.appendChild(messageEl);
+
+                const repliesContainer = document.createElement('div');
+                repliesContainer.id = 'user-replies';
+                repliesContainer.className = 'flex flex-col items-end gap-3 w-full';
+                chatContainer.appendChild(repliesContainer);
+
+                data.options.forEach((opt, i) => {
+                    setTimeout(() => {
+                        const replyEl = document.createElement('div');
+                        replyEl.className = 'chat-bubble user-reply-option slide-in-up';
+                        replyEl.dataset.value = opt.value;
+                        replyEl.innerHTML = opt.text;
+                        replyEl.onclick = handleChatReply;
+                        repliesContainer.appendChild(replyEl);
+                        mainScreen.scrollTop = mainScreen.scrollHeight;
+                    }, 300 + i * 200);
+                });
+            });
+        };
+    }
+
+    function handleChatReply(e) {
+        const selectedOptionEl = e.currentTarget;
+        const selectedValue = selectedOptionEl.dataset.value;
+
+        const existingFeedback = document.querySelector('.chat-bubble.from-host');
+        if (existingFeedback) existingFeedback.remove();
+        const continueBtn = document.getElementById('continue-btn');
+        if(continueBtn) continueBtn.remove();
+
+        const roundData = trainingData[currentRound];
+        const optionData = roundData.options.find(opt => opt.value === selectedValue);
+        const isCorrect = optionData.correct;
+        const chatContainer = document.getElementById('chat-container');
+
+        if (isCorrect) {
+            playSfx('correct');
+            updateScore(true);
+            document.querySelectorAll('.user-reply-option').forEach(el => {
+                el.classList.add('disabled');
+                if (el !== selectedOptionEl) el.style.opacity = '0.3';
+            });
+            selectedOptionEl.classList.add('correct');
+
+            const feedbackMessage = `Correct, ${playerName}! That's the right way to handle it.`;
+            showTypingIndicator(chatContainer, () => {
+                chatContainer.insertAdjacentHTML('beforeend', `<div class="chat-bubble from-host slide-in-up">${feedbackMessage}</div>`);
+                mainScreen.insertAdjacentHTML('beforeend', `
+                    <div class="text-center mt-6 fade-in">
+                        <button id="continue-btn" class="btn-retro">Continue</button>
+                    </div>`);
+                document.getElementById('continue-btn').onclick = () => { playSfx('click'); nextStep(); };
+            }, 'from-host');
+        } else {
+            playSfx('incorrect');
+            selectedOptionEl.classList.add('disabled', 'incorrect');
+            const feedbackMessage = `<b>Correction:</b> ${optionData.feedback} Please try another response.`;
+            showTypingIndicator(chatContainer, () => {
+                chatContainer.insertAdjacentHTML('beforeend', `<div class="chat-bubble from-host slide-in-up">${feedbackMessage}</div>`);
+            }, 'from-host');
+        }
+    }
+    
+    function loadFinalQuiz(data) {
+        mainScreen.innerHTML = `<h2 class="text-3xl mb-6 text-center">${data.title}</h2><div id="chat-container" class="mt-4 flex flex-col gap-4 text-lg"></div>`;
+        const chatContainer = document.getElementById('chat-container');
+        let questionIndex = 0;
+
+        function askQuestion() {
+            if (questionIndex >= data.questions.length) {
+                setTimeout(showResults, 1000);
+                return;
+            }
+            const q = data.questions[questionIndex];
+            showTypingIndicator(chatContainer, () => {
+                const messageEl = document.createElement('div');
+                messageEl.className = 'chat-bubble from-colleague slide-in-up';
+                messageEl.innerHTML = `<b>Question ${questionIndex + 1}:</b> ${q.text}`;
+                chatContainer.appendChild(messageEl);
+
+                const repliesContainer = document.createElement('div');
+                repliesContainer.className = 'flex flex-col items-end gap-3 w-full';
+                chatContainer.appendChild(repliesContainer);
+
+                q.options.forEach((opt, i) => {
+                    setTimeout(() => {
+                        const replyEl = document.createElement('div');
+                        replyEl.className = 'chat-bubble user-reply-option slide-in-up';
+                        replyEl.dataset.value = opt.value;
+                        replyEl.innerHTML = opt.text;
+                        replyEl.onclick = (e) => handleFinalQuizReply(e, q);
+                        repliesContainer.appendChild(replyEl);
+                         mainScreen.scrollTop = mainScreen.scrollHeight;
+                    }, 300 + i * 200);
+                });
+            }, 'from-colleague');
+        }
+        
+        function handleFinalQuizReply(e, questionData) {
+            const selectedOptionEl = e.currentTarget;
+            const selectedValue = selectedOptionEl.dataset.value;
+            const isCorrect = selectedValue === questionData.correctAnswer;
+
+            if (isCorrect) playSfx('correct'); else playSfx('incorrect');
+            updateScore(isCorrect);
+            
+            document.querySelectorAll('.user-reply-option:not(.disabled)').forEach(el => el.classList.add('disabled'));
+            selectedOptionEl.classList.add(isCorrect ? 'correct' : 'incorrect');
+
+            questionIndex++;
+            setTimeout(askQuestion, 2000);
+        }
+
+        askQuestion();
+    }
+    
+    function updateScore(correct, points = 100) { if (correct) { score += points; scoreEl.textContent = score; } }
+
+    function nextStep() { currentRound++; if (currentRound < trainingData.length) { updateProgressBar(); loadRound(currentRound); } else { progressBar.style.width = '100%'; setTimeout(showResults, 500); } }
+    
+    function showResults() {
+        gameScreen.classList.add('hidden');
+        resultsScreen.classList.remove('hidden');
+        resultsScreen.classList.add('fade-in');
+        const pass = score >= 500;
+        resultsContentEl.innerHTML = `<p class="mb-4">Alright ${playerName}, your final score is:</p><p class="text-6xl mb-8" style="color: ${pass ? 'var(--theme-color)' : '#ff0000'};">${score}</p><p class="text-3xl">${pass ? 'STATUS: PASSED!' : 'STATUS: FAILED'}</p><p class="mt-4 text-xl">${pass ? 'Great job! You upheld the Code of Conduct!' : 'Please review the material and try again.'}</p>`;
+    }
+
+    // --- EVENT LISTENERS ---
+    startBtn.addEventListener('click', startGame);
+    restartBtn.addEventListener('click', () => { playSfx('click'); startGame(); });
+    musicToggle.addEventListener('click', toggleMusic);
+
+    colorSwatches.forEach(swatch => {
+        swatch.addEventListener('click', () => {
+            playSfx('click');
+            const color = swatch.dataset.color;
+            document.documentElement.style.setProperty('--theme-color', color);
+            colorSwatches.forEach(s => s.classList.remove('selected'));
+            swatch.classList.add('selected');
+        });
+    });
+
+    initializeAudio();
+});
+</script>
+</body>
+</html>
